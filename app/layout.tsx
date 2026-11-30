@@ -9,15 +9,22 @@ const raleway = Raleway({ subsets: ["latin"], variable: "--font-heading" });
 
 const publicSans = Public_Sans({ subsets: ["latin"], variable: "--font-sans" });
 
-// Serif accent for quotes and scripture; variable weight, with italics for citations.
+// Serif accent for quotes and scripture; variable weight, with italics for citations. Only used well
+// below the fold, so it isn't preloaded against the hero.
 const fraunces = Fraunces({
   subsets: ["latin"],
   style: ["normal", "italic"],
   variable: "--font-serif",
+  preload: false,
 });
 
-// Handwritten accent for doodled callouts.
-const caveat = Caveat({ subsets: ["latin"], weight: "600", variable: "--font-hand" });
+// Handwritten accent for doodled callouts; not preloaded for the same reason.
+const caveat = Caveat({
+  subsets: ["latin"],
+  weight: "600",
+  variable: "--font-hand",
+  preload: false,
+});
 
 const description =
   "Pressure washing and soft washing in Tyler and East Texas for houses, roofs, driveways and businesses. Rated 5.0 on Google. Free in-person estimates.";

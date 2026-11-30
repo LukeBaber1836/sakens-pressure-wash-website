@@ -45,6 +45,14 @@ function notchedPath(w: number, h: number, nw: number, nh: number) {
   ].join(" ");
 }
 
+// Drawn half outside the card's outline, where the card clips it away.
+const shadowStroke = {
+  fill: "none",
+  stroke: "rgb(0 0 0 / 0.4)",
+  strokeWidth: 90,
+  transform: "translate(0 14)",
+} as const;
+
 /** SVG outline of a plain w×h card with rounded corners. */
 function roundedRectPath(w: number, h: number) {
   return [
@@ -82,14 +90,14 @@ export function NotchedCard({
   const rootRef = useRef<HTMLDivElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
   const notchRef = useRef<HTMLDivElement>(null);
-  const shadowRef = useRef<SVGSVGElement>(null);
+  // The inset shadow of the whole card, and of the card with its notch cut.
+  const wholeShadowRef = useRef<SVGSVGElement>(null);
+  const notchedShadowRef = useRef<SVGSVGElement>(null);
   const shadowFilterId = useId();
   // How far the notch is open, 0 to 1, and the redraw for it; both live outside React state so the
   // reveal animation can redraw every frame without re-rendering.
   const openRef = useRef(notchOpen ? 1 : 0);
   const redrawRef = useRef(() => {});
-  // True while the notch is opening or closing.
-  const animatingRef = useRef(false);
   // A card that starts with the notch closed is just a rounded rectangle, which CSS alone draws, so it
   // can show from the first paint; only a card that starts notched waits for its clip path.
   const [startsNotched] = useState(notchOpen);
@@ -97,9 +105,10 @@ export function NotchedCard({
   useLayoutEffect(() => {
     const card = cardRef.current;
     const item = notchRef.current;
-    const shadow = shadowRef.current;
+    const wholeShadow = wholeShadowRef.current;
+    const notchedShadow = notchedShadowRef.current;
     const root = rootRef.current;
-    if (!card || !item || !shadow || !root) return;
+    if (!card || !item || !wholeShadow || !notchedShadow || !root) return;
 
     // Sizes are measured only when something resizes. Reading them on every animation frame, right
     // after writing the item's transform, forced a fresh layout each frame and made phones stutter.
@@ -109,31 +118,38 @@ export function NotchedCard({
       size.h = card.offsetHeight;
       size.itemW = item.offsetWidth;
       size.itemH = item.offsetHeight;
+      drawShadow(wholeShadow, 0);
+      drawShadow(notchedShadow, 1);
     };
-    const shadowPath = shadow.querySelector("path");
+
+    /** The card's outline with the notch `open` from 0 to 1. */
+    const outline = (open: number) => {
+      const { w, h, itemW, itemH } = size;
+      const nh = (itemH + GAP) * open;
+      // A full-width item would leave only a thin lip beside it, so end the card above the item instead.
+      return itemW >= w
+        ? roundedRectPath(w, h - nh)
+        : notchedPath(w, h, itemW + GAP, nh);
+    };
+    const drawShadow = (svg: SVGSVGElement, open: number) => {
+      svg.setAttribute("viewBox", `0 0 ${size.w} ${size.h}`);
+      svg.querySelector("path")?.setAttribute("d", outline(open));
+    };
 
     const update = () => {
       const open = openRef.current;
-      const { w, h, itemW, itemH } = size;
-      const fullNh = itemH + GAP;
+      const fullNh = size.itemH + GAP;
       const nh = fullNh * open;
-      // A full-width item would leave only a thin lip beside it, so end the card above the item instead.
-      const path =
-        itemW >= w
-          ? roundedRectPath(w, h - nh)
-          : notchedPath(w, h, itemW + GAP, nh);
       // The item rides up with the notch's top edge.
       item.style.transform = open < 1 ? `translateY(${fullNh - nh}px)` : "";
       item.style.opacity = open < 1 ? String(open) : "";
       // A clip path rather than an SVG mask image: mobile browsers decode each new mask image
       // asynchronously and hide the card until it's ready, so redrawing one every frame flickered.
-      card.style.clipPath = `path("${path}")`;
-      // The inset shadow's 40px blur is costly to redraw, so it's left alone mid-animation (it's faded
-      // out then) and redrawn once the notch comes to rest.
-      if (!animatingRef.current) {
-        shadow.setAttribute("viewBox", `0 0 ${w} ${h}`);
-        shadowPath?.setAttribute("d", path);
-      }
+      card.style.clipPath = `path("${outline(open)}")`;
+      // The inset shadow's 40px blur is too costly to redraw every frame, so each end's shadow is drawn
+      // once and the two crossfade in step with the notch.
+      wholeShadow.style.opacity = String(1 - open);
+      notchedShadow.style.opacity = String(open);
       // Reveal only once the notch is cut, so the first paint never shows a plain rectangle.
       root.dataset.ready = "";
     };
@@ -156,11 +172,8 @@ export function NotchedCard({
     if (openRef.current === target) return;
     const root = rootRef.current;
     const settle = () => {
-      animatingRef.current = false;
-      redrawRef.current();
       if (root) delete root.dataset.moving;
     };
-    animatingRef.current = true;
     if (root) root.dataset.moving = "";
     const controls = animate(openRef.current, target, {
       duration: 0.6,
@@ -200,46 +213,55 @@ export function NotchedCard({
         {children}
         {/* Inset shadow: a blurred stroke along the outline, its outer half clipped by the card's outline.
             Nudged down so it gathers along the top edges, like an inset box-shadow with a y offset.
-            Kept on its own layer so the 40px blur is drawn once, not again every time something else
-            in the card repaints over the playing video. */}
-        <svg
-          ref={shadowRef}
+            One for each end of the notch's travel, each kept on its own layer so the 40px blur is drawn
+            once, not again every time something else in the card repaints over the playing video. Added
+            together rather than stacked, so the edges they share hold steady through the crossfade. */}
+        <div
           aria-hidden="true"
-          preserveAspectRatio="none"
-          className="pointer-events-none absolute inset-0 size-full transition-opacity duration-300 ease-out will-change-transform group-data-moving/notch:opacity-0 group-data-moving/notch:duration-150 motion-reduce:transition-none"
+          className="pointer-events-none absolute inset-0 isolate"
         >
-          <filter
-            id={shadowFilterId}
-            x="-25%"
-            y="-25%"
-            width="150%"
-            height="150%"
+          <svg
+            ref={wholeShadowRef}
+            preserveAspectRatio="none"
+            className={cn(
+              "absolute inset-0 size-full will-change-[opacity]",
+              startsNotched && "opacity-0",
+            )}
           >
-            <feGaussianBlur stdDeviation="40" />
-          </filter>
-          <path
-            fill="none"
-            stroke="rgb(0 0 0 / 0.4)"
-            strokeWidth="90"
-            transform="translate(0 14)"
-            filter={`url(#${shadowFilterId})`}
-          />
-          {/* The same shadow for a card that starts unnotched, drawn without measuring so it's there
-              from the first paint. The measured path matches it exactly and takes over once ready. */}
-          {!startsNotched && (
-            <rect
-              width="100%"
-              height="100%"
-              rx={R}
-              fill="none"
-              stroke="rgb(0 0 0 / 0.4)"
-              strokeWidth="90"
-              transform="translate(0 14)"
-              filter={`url(#${shadowFilterId})`}
-              className="group-data-ready/notch:hidden"
-            />
-          )}
-        </svg>
+            <filter
+              id={shadowFilterId}
+              x="-25%"
+              y="-25%"
+              width="150%"
+              height="150%"
+            >
+              <feGaussianBlur stdDeviation="40" />
+            </filter>
+            <path {...shadowStroke} filter={`url(#${shadowFilterId})`} />
+            {/* The same shadow for a card that starts unnotched, drawn without measuring so it's there
+                from the first paint. The measured path matches it exactly and takes over once ready. */}
+            {!startsNotched && (
+              <rect
+                width="100%"
+                height="100%"
+                rx={R}
+                {...shadowStroke}
+                filter={`url(#${shadowFilterId})`}
+                className="group-data-ready/notch:hidden"
+              />
+            )}
+          </svg>
+          <svg
+            ref={notchedShadowRef}
+            preserveAspectRatio="none"
+            className={cn(
+              "absolute inset-0 size-full mix-blend-plus-lighter will-change-[opacity]",
+              !startsNotched && "opacity-0",
+            )}
+          >
+            <path {...shadowStroke} filter={`url(#${shadowFilterId})`} />
+          </svg>
+        </div>
       </div>
       <div
         ref={notchRef}

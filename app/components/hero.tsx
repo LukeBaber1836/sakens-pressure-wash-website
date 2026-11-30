@@ -12,9 +12,10 @@ import { NotchedCard } from "./notched-card";
 import { RotatingPlace } from "./rotating-place";
 import { TrustPill } from "./trust-pill";
 
-// Fades up once the intro frame has mostly settled; each line passes its own delay.
+// Fades up once the card has mostly faded in; each line passes its own delay. A CSS animation rather
+// than state, so the copy never waits on the page's scripts.
 const entrance =
-  "translate-y-3 opacity-0 transition duration-700 ease-out group-data-settled/hero:translate-y-0 group-data-settled/hero:opacity-100 motion-reduce:translate-y-0 motion-reduce:transition-none";
+  "animate-in fade-in-0 slide-in-from-bottom-3 fill-mode-both duration-700 ease-out motion-reduce:animate-none";
 
 /** The homepage hero. Its intro plays every time the homepage is shown, not just on first load. */
 export function Hero() {
@@ -26,17 +27,16 @@ export function Hero() {
 }
 
 function HeroCard() {
-  const [revealed, setRevealed] = useState(false);
   const [settled, setSettled] = useState(false);
   const [pillOpen, setPillOpen] = useState(false);
   const [underlined, setUnderlined] = useState(false);
+  const [playVideo, setPlayVideo] = useState(false);
 
-  // Intro: the page holds white while it finishes laying out, the video card fades in, then the copy
-  // fades up and the trust pill rises. A beat after it all settles, the phone line gets underlined.
+  // The card and copy fade in with CSS, which starts at first paint. These cues then raise the trust
+  // pill and, a beat after it all settles, underline the phone line.
   useEffect(() => {
     const reduced = !shouldPlayHeroIntro();
     const timers = [
-      setTimeout(() => setRevealed(true), reduced ? 0 : HERO_INTRO.cardAt),
       setTimeout(() => setSettled(true), reduced ? 0 : HERO_INTRO.copyAt),
       setTimeout(() => setPillOpen(true), reduced ? 0 : HERO_INTRO.pillAt),
       setTimeout(
@@ -47,35 +47,45 @@ function HeroCard() {
     return () => timers.forEach(clearTimeout);
   }, []);
 
+  // Hold the video until the page has loaded, so it can't take bandwidth from the poster, styles and
+  // scripts. The poster is its first frame, so the swap doesn't show.
+  useEffect(() => {
+    const start = () => setPlayVideo(true);
+    if (document.readyState === "complete") {
+      const timer = setTimeout(start, 0);
+      return () => clearTimeout(timer);
+    }
+    window.addEventListener("load", start, { once: true });
+    return () => window.removeEventListener("load", start);
+  }, []);
+
   return (
     <section
       id="top"
-      data-settled={settled || undefined}
-      className="group/hero site-container shrink-0 grow pt-2 [--site-max:125rem]"
+      className="site-container shrink-0 grow pt-2 [--site-max:125rem]"
     >
-      {/* Hidden until its cue, which also covers the page settling into place on load. */}
-      <div
-        data-revealed={revealed || undefined}
-        className="opacity-0 transition-opacity duration-700 ease-out data-revealed:opacity-100 motion-reduce:transition-none"
-      >
+      {/* Holds white for half a second, then fades in. In CSS, so the hold is the only wait. */}
+      <div className="animate-in fade-in-0 fill-mode-backwards delay-500 duration-700 ease-out motion-reduce:animate-none">
         <NotchedCard
           notchOpen={pillOpen}
           notch={<TrustPill show={pillOpen} />}
           // Fill the viewport below the 5rem nav, leaving 1rem under the card; floor it for short screens.
           className="relative flex h-[calc(100svh-6.5rem)] min-h-[600px] flex-col rounded-[28px] bg-[#0b2440] sm:min-h-[520px]"
         >
-          {/* The video's first frame, preloaded, showing through until the video can play. */}
+          {/* The video's first frame, fetched first, showing through until the video can play. */}
           <Image
             src="/images/hero-video-poster.webp"
             alt=""
             fill
-            preload
-            sizes="100vw"
+            loading="eager"
+            fetchPriority="high"
+            // A portrait card crops the wide frame to its height, so it is drawn far wider than the screen.
+            sizes="(orientation: portrait) 160vw, 100vw"
             className="object-cover"
           />
           <video
             className="absolute inset-0 h-full w-full object-cover"
-            src="/videos/hero_video.webm"
+            src={playVideo ? "/videos/hero_video.webm" : undefined}
             autoPlay
             muted
             loop
@@ -88,7 +98,7 @@ function HeroCard() {
             <h1
               className={cn(
                 entrance,
-                "delay-150 text-[clamp(2.5rem,11vw,3rem)] leading-[1.02] font-extrabold tracking-[-0.025em] sm:w-[711px] sm:max-w-[calc(100vw-8rem)] sm:text-[55px] 2xl:w-[931px] 2xl:text-[72px]",
+                "delay-1150 text-[clamp(2.5rem,11vw,3rem)] leading-[1.02] font-extrabold tracking-[-0.025em] sm:w-[711px] sm:max-w-[calc(100vw-8rem)] sm:text-[55px] 2xl:w-[931px] 2xl:text-[72px]",
               )}
             >
               Pressure washing and soft washing{" "}
@@ -99,7 +109,7 @@ function HeroCard() {
             </h1>
 
             {/* Wrapped so the entrance timing doesn't slow the button's own hover transition. */}
-            <div className={cn(entrance, "delay-300")}>
+            <div className={cn(entrance, "delay-1300")}>
               <Button
                 variant="brand"
                 size="xl"
@@ -115,7 +125,7 @@ function HeroCard() {
               href="tel:9035398960"
               className={cn(
                 entrance,
-                "relative w-fit pb-2 text-base font-semibold whitespace-nowrap text-white delay-450",
+                "relative w-fit pb-2 text-base font-semibold whitespace-nowrap text-white delay-1450",
               )}
             >
               Prefer to talk? (903) 539-8960

@@ -13,7 +13,7 @@ import { TbArrowUpRight, TbMenu2, TbX } from "react-icons/tb";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { FreshOnShow } from "./fresh-on-show";
-import { HERO_INTRO, shouldPlayHeroIntro } from "./hero-intro";
+import { shouldPlayHeroIntro } from "./hero-intro";
 import { SiteLogo } from "./site-logo";
 
 const navLinks = [
@@ -37,8 +37,9 @@ const spring = { type: "spring", bounce: 0.05, visualDuration: 0.4 } as const;
 const fade = { closed: { opacity: 0 }, open: { opacity: 1 } };
 
 /**
- * `intro` holds the nav back until its cue in the homepage hero's opening animation. The nav starts
- * fresh whenever its page is shown again, so it never animates out of the shape it was left in.
+ * `intro` fades the nav in with the homepage hero's opening animation, in CSS so it never waits on the
+ * page's scripts. The nav starts fresh whenever its page is shown again, so it never animates out of
+ * the shape it was left in.
  */
 export function SiteNav({ intro = false }: { intro?: boolean }) {
   return (
@@ -54,7 +55,7 @@ function NavBar({ intro }: { intro: boolean }) {
   // Snap rather than animate when the page lands somewhere new: on mount, and on scroll jumps like the
   // browser restoring a position. Only ordinary scrolling morphs the bar into the pill.
   const [instant, setInstant] = useState(true);
-  const [shown, setShown] = useState(!intro);
+  const [skipIntro, setSkipIntro] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const headerRef = useRef<HTMLElement>(null);
 
@@ -63,21 +64,14 @@ function NavBar({ intro }: { intro: boolean }) {
   useLayoutEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setDetached(window.scrollY > DETACH_AT);
+    // Opened partway down the page, the nav shows at once rather than waiting on an intro out of view.
+    setSkipIntro(!shouldPlayHeroIntro());
   }, []);
 
   useMotionValueEvent(scrollY, "change", (y) => {
     setInstant(Math.abs(y - scrollY.getPrevious()!) > SCROLL_JUMP);
     setDetached(y > DETACH_AT);
   });
-
-  useEffect(() => {
-    if (!intro) return;
-    const timer = setTimeout(
-      () => setShown(true),
-      shouldPlayHeroIntro() ? HERO_INTRO.navAt : 0,
-    );
-    return () => clearTimeout(timer);
-  }, [intro]);
 
   // Close the phone menu on any click outside the nav, on Escape, or once the full links show at lg.
   useEffect(() => {
@@ -109,8 +103,10 @@ function NavBar({ intro }: { intro: boolean }) {
         ref={headerRef}
         layoutRoot
         className={cn(
-          "pointer-events-none sticky top-0 z-40 h-20 transition-opacity duration-500 ease-out",
-          !shown && "opacity-0",
+          "pointer-events-none sticky top-0 z-40 h-20",
+          intro &&
+            !skipIntro &&
+            "animate-in fade-in-0 fill-mode-backwards delay-1150 duration-500 ease-out motion-reduce:animate-none",
         )}
       >
         <div

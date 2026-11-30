@@ -23,6 +23,8 @@ export function SiteLogo({
         width={1280}
         height={1505}
         preload={preload}
+        // Drawn around 50px wide; without this it's served at up to 3840px.
+        sizes="64px"
         className="h-[2.5em] w-auto"
       />
       <span

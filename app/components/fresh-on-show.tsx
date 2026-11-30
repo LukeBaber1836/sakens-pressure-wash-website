@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useLayoutEffect, useState, type ReactNode } from "react";
+import { Fragment, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
 /**
  * Remounts its children every time the page comes back into view. Next keeps pages you've left alive
@@ -12,7 +12,19 @@ import { Fragment, useLayoutEffect, useState, type ReactNode } from "react";
 export function FreshOnShow({ children }: { children: ReactNode }) {
   const [key, setKey] = useState(0);
 
-  useLayoutEffect(() => () => setKey((k) => k + 1), []);
+  const hidden = useRef(false);
+
+  useLayoutEffect(() => {
+    hidden.current = false;
+    return () => {
+      hidden.current = true;
+      // In development, Strict Mode runs this cleanup once on load and shows the page again straight
+      // away. Remounting then would replay entrances already under way, so wait to see if it stays hidden.
+      queueMicrotask(() => {
+        if (hidden.current) setKey((k) => k + 1);
+      });
+    };
+  }, []);
 
   return <Fragment key={key}>{children}</Fragment>;
 }
