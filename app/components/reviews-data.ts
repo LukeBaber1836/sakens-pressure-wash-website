@@ -1,4 +1,4 @@
-// Saken's Google reviews (5.0 across 85), copied word for word in Google's "Most relevant" order,
+// Saken's Google reviews (the live rating and count come from google-rating.ts), copied word for word in Google's "Most relevant" order,
 // apart from Julia Coody's, whose garbled voice-typed text was cleaned up.
 // The seven rating-only reviews are left out because a card needs text. `service` is read from what
 // each reviewer describes; reviews that don't name a job fall back to "Pressure washing". The

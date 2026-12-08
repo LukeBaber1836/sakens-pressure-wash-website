@@ -5,14 +5,17 @@ import { ServiceArea } from "../components/service-area";
 import { SiteFooter } from "../components/site-footer";
 import { SiteNav } from "../components/site-nav";
 import { Accreditations } from "./accreditations";
+import { getGoogleRating } from "../google-rating";
 import { pageMetadata } from "../seo";
 
-export const metadata: Metadata = pageMetadata({
-  title: "Customer Reviews",
-  description:
-    "Rated 5.0 on Google across 85 reviews. A BBB Accredited Business, Tyler Area Chamber of Commerce member, and fully insured, serving Tyler and East Texas.",
-  path: "/reviews",
-});
+export async function generateMetadata(): Promise<Metadata> {
+  const { rating, count } = await getGoogleRating();
+  return pageMetadata({
+    title: "Customer Reviews",
+    description: `Rated ${rating.toFixed(1)} on Google across ${count} reviews. A BBB Accredited Business, Tyler Area Chamber of Commerce member, and fully insured, serving Tyler and East Texas.`,
+    path: "/reviews",
+  });
+}
 
 export default function ReviewsPage() {
   return (

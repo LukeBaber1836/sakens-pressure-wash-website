@@ -5,6 +5,7 @@ import type { IconType } from "react-icons";
 import { FcGoogle } from "react-icons/fc";
 import { TbId, TbStarFilled, TbUser } from "react-icons/tb";
 import { Separator } from "@/components/ui/separator";
+import type { GoogleRating } from "../google-rating";
 
 const trustItems: { label: string; icon: IconType }[] = [
   { label: "Free in-person estimates", icon: TbUser },
@@ -43,7 +44,7 @@ const star: Variants = {
 };
 
 /** Google rating plus trust points. Its contents play in once `show` is true. */
-export function TrustPill({ show = true }: { show?: boolean }) {
+export function TrustPill({ google, show = true }: { google: GoogleRating; show?: boolean }) {
   return (
     <MotionConfig reducedMotion="user">
       <motion.div
@@ -57,13 +58,13 @@ export function TrustPill({ show = true }: { show?: boolean }) {
           <span className="flex items-center gap-2 text-base font-bold 2xl:text-xl">
             <FcGoogle className="size-5 shrink-0 2xl:size-6" aria-hidden="true" />
             <span className="sr-only">Google rating</span>
-            5.0
+            {google.rating.toFixed(1)}
           </span>
           <motion.span
             variants={stars}
             className="flex gap-0.5 text-brand"
             role="img"
-            aria-label="5 out of 5 stars"
+            aria-label={`${google.rating.toFixed(1)} out of 5 stars`}
           >
             {Array.from({ length: 5 }, (_, i) => (
               <motion.span key={i} variants={star} className="flex" aria-hidden="true">
@@ -71,7 +72,7 @@ export function TrustPill({ show = true }: { show?: boolean }) {
               </motion.span>
             ))}
           </motion.span>
-          <span className="text-base font-medium text-brand-foreground/60 2xl:text-xl">85 reviews</span>
+          <span className="text-base font-medium text-brand-foreground/60 2xl:text-xl">{google.count} reviews</span>
         </motion.div>
         {trustItems.map(({ label, icon: Icon }) => (
           <motion.div key={label} variants={fadeUp} className="flex items-center gap-8 2xl:gap-10">

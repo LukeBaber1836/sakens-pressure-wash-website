@@ -5,6 +5,7 @@ import { motion, MotionConfig, type Variants } from "motion/react";
 import { FcGoogle } from "react-icons/fc";
 import { TbShieldCheckFilled, TbStarFilled } from "react-icons/tb";
 import { cn } from "@/lib/utils";
+import type { GoogleRating } from "../google-rating";
 import { Eyebrow } from "./eyebrow";
 import { Handwritten } from "./handwritten";
 import { TiltedAccent } from "./tilted-accent";
@@ -29,7 +30,7 @@ const stagger: Variants = {
  * above it, and the heading becomes the h1. It also drops its bottom padding, since the next white
  * section brings its own.
  */
-export function MeetTheOwner({ lead = false }: { lead?: boolean }) {
+export function MeetTheOwner({ google, lead = false }: { google: GoogleRating; lead?: boolean }) {
   const Heading = lead ? motion.h1 : motion.h2;
 
   return (
@@ -157,7 +158,7 @@ export function MeetTheOwner({ lead = false }: { lead?: boolean }) {
                       <div
                         className="flex gap-0.5 text-brand"
                         role="img"
-                        aria-label="5 out of 5 stars"
+                        aria-label={`${google.rating.toFixed(1)} out of 5 stars`}
                       >
                         {Array.from({ length: 5 }, (_, i) => (
                           <TbStarFilled
@@ -168,7 +169,7 @@ export function MeetTheOwner({ lead = false }: { lead?: boolean }) {
                         ))}
                       </div>
                       <p className="mt-1 text-xs text-foreground/60">
-                        <span className="sr-only">on Google, </span>85 reviews
+                        <span className="sr-only">on Google, </span>{google.count} reviews
                       </p>
                     </div>
                   </li>

@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import type { GoogleRating } from "../google-rating";
 import { FreshOnShow } from "./fresh-on-show";
 import { HandDrawnUnderline } from "./hand-drawn-underline";
 import { HERO_INTRO, shouldPlayHeroIntro } from "./hero-intro";
@@ -18,15 +19,15 @@ const entrance =
   "animate-in fade-in-0 slide-in-from-bottom-3 fill-mode-both duration-700 ease-out motion-reduce:animate-none";
 
 /** The homepage hero. Its intro plays every time the homepage is shown, not just on first load. */
-export function Hero() {
+export function Hero({ google }: { google: GoogleRating }) {
   return (
     <FreshOnShow>
-      <HeroCard />
+      <HeroCard google={google} />
     </FreshOnShow>
   );
 }
 
-function HeroCard() {
+function HeroCard({ google }: { google: GoogleRating }) {
   const [settled, setSettled] = useState(false);
   const [pillOpen, setPillOpen] = useState(false);
   const [underlined, setUnderlined] = useState(false);
@@ -68,7 +69,7 @@ function HeroCard() {
       <div className="animate-in fade-in-0 fill-mode-backwards delay-500 duration-700 ease-out motion-reduce:animate-none">
         <NotchedCard
           notchOpen={pillOpen}
-          notch={<TrustPill show={pillOpen} />}
+          notch={<TrustPill google={google} show={pillOpen} />}
           // Fill the viewport below the 5rem nav, leaving 1rem under the card; floor it for short screens.
           className="relative flex h-[calc(100svh-6.5rem)] min-h-[600px] flex-col rounded-[28px] bg-[#0b2440] sm:min-h-[520px]"
         >

@@ -5,6 +5,7 @@ import { ServiceArea } from "../components/service-area";
 import { SiteFooter } from "../components/site-footer";
 import { SiteNav } from "../components/site-nav";
 import { OurValues } from "./our-values";
+import { getGoogleRating } from "../google-rating";
 import { pageMetadata } from "../seo";
 
 export const metadata: Metadata = pageMetadata({
@@ -14,12 +15,14 @@ export const metadata: Metadata = pageMetadata({
   path: "/about",
 });
 
-export default function AboutPage() {
+export default async function AboutPage() {
+  const google = await getGoogleRating();
+
   return (
     <>
       <SiteNav />
       <main className="flex flex-1 flex-col">
-        <MeetTheOwner lead />
+        <MeetTheOwner google={google} lead />
         <OurValues />
         <MissionStatement />
         <ServiceArea />
