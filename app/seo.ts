@@ -11,12 +11,15 @@ export const SITE_NAME = "Saken's Pressure Washing";
 
 const PHONE = "+1-903-539-8960";
 
-/** Link-preview image (1200x630) for every page, cropped from the hero video's poster frame. */
+/**
+ * Link-preview image (1200x630) for every page: the logo, services and phone number on
+ * white, fading into the hero video's poster frame of a crew member on a lift.
+ */
 export const OG_IMAGE = {
   url: "/og-image.jpg",
   width: 1200,
   height: 630,
-  alt: "A Saken's Pressure Washing crew member washing a commercial building from a lift at sunset in East Texas",
+  alt: "Saken's Pressure Washing: East Texas' trusted exterior cleaning crew. Pressure washing, soft washing, window cleaning, roof cleaning, gutters and commercial. Call (903) 539-8960.",
 };
 
 /** Saken's personal LinkedIn; it describes him, so it sits on `founder` rather than the business. */
