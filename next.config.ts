@@ -8,6 +8,12 @@ const nextConfig: NextConfig = {
   },
   cacheComponents: true,
   partialPrefetching: true,
+  // Pages from the previous site that search engines and old links still point to.
+  redirects() {
+    return ["/commercial", "/residential-1", "/frequent-questions"].map(
+      (source) => ({ source, destination: "/services", permanent: true }),
+    );
+  },
   turbopack: {
     rules: {
       "*.css": {
