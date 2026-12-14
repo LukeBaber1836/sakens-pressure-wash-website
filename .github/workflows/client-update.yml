@@ -1,0 +1,109 @@
+name: Client update
+
+# Once a push to main is live, posts the merged pull request's "## Client update" section as a project
+# update for the client. The endpoint checks GitHub's OIDC token, so no secret is stored here.
+# The pull request text is untrusted: it only ever travels through files and jq, never into a script.
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: read
+  statuses: read
+  id-token: write
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      UPDATES_URL: https://www.lukebaber.com/api/project-updates
+    steps:
+      - name: Wait for the Vercel deployment
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          deadline=$((SECONDS + 900))
+          while true; do
+            # Empty until Vercel has reported, and after a failed request; both are retried.
+            state=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/status?per_page=100" \
+              --jq '[.statuses[] | select(.context == "Vercel") | .state][0] // empty') || state=""
+            case "$state" in
+              success)
+                exit 0
+                ;;
+              failure | error)
+                echo "::error::The Vercel deployment ended in '$state', so nothing was posted."
+                exit 1
+                ;;
+            esac
+            if ((SECONDS >= deadline)); then
+              echo "::error::No successful Vercel status after 15 minutes, so nothing was posted."
+              exit 1
+            fi
+            sleep 15
+          done
+
+      - name: Read the client update from the merged pull request
+        id: update
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" > "$RUNNER_TEMP/pulls.json"
+
+          # Comments go first (an unclosed one hides the rest), then keep the lines between the
+          # heading and the next "## ". A tool's sign-off line is never meant for the client.
+          jq -j '
+            ([.[] | select(.merged_at != null and .base.ref == "main")][0].body // "")
+            | gsub("\r"; "")
+            | gsub("<!--[\\s\\S]*?(-->|\\z)"; "")
+            | reduce split("\n")[] as $line (
+                {inside: false, finished: false, kept: []};
+                if .finished then .
+                elif .inside then
+                  if ($line | startswith("## ")) then .finished = true else .kept += [$line] end
+                elif ($line | test("^## Client update\\s*$")) then .inside = true
+                else . end
+              )
+            | .kept
+            | map(select(startswith("🤖 Generated with") | not))
+            | join("\n")
+            | gsub("\\A\\s+|\\s+\\z"; "")
+          ' "$RUNNER_TEMP/pulls.json" > "$RUNNER_TEMP/client-update.md"
+
+          if [[ -s "$RUNNER_TEMP/client-update.md" ]]; then
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::No merged pull request with text under \"## Client update\", so there is nothing to post."
+          fi
+
+      - name: Post the update
+        if: steps.update.outputs.found == 'true'
+        run: |
+          audience=$(jq -rn --arg url "$UPDATES_URL" '$url | @uri')
+          token=$(curl -sSf --max-time 60 -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=$audience" | jq -er .value)
+          echo "::add-mask::$token"
+
+          jq -n --rawfile body "$RUNNER_TEMP/client-update.md" '{body: $body}' > "$RUNNER_TEMP/payload.json"
+          : > "$RUNNER_TEMP/response.txt"
+          status=$(curl -sS --max-time 60 -o "$RUNNER_TEMP/response.txt" -w '%{http_code}' \
+            -H "Authorization: Bearer $token" \
+            -H "Content-Type: application/json" \
+            --data-binary "@$RUNNER_TEMP/payload.json" \
+            "$UPDATES_URL") || status=000
+
+          if [[ "$status" == 200 || "$status" == 201 ]]; then
+            echo "Posted the client update (HTTP $status)."
+          else
+            echo "::error::Posting the client update failed (HTTP $status)."
+            # On one line, so nothing in the response can act as a workflow command.
+            echo "Response body: $(tr '\r\n' '  ' < "$RUNNER_TEMP/response.txt")"
+            exit 1
+          fi
